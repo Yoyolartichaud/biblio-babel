@@ -136,6 +136,7 @@ class Contrat
 
     private static function echapper(string $chemin): string
     {
-        return str_replace(['~', '/'], ['~0', '~1'], $chemin);
+        // Pointeur JSON (~0, ~1), puis encodé pour une URI (les accolades de « {id} »).
+        return str_replace(['{', '}'], ['%7B', '%7D'], str_replace(['~', '/'], ['~0', '~1'], $chemin));
     }
 }

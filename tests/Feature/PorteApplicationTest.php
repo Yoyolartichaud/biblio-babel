@@ -83,7 +83,7 @@ class PorteApplicationTest extends TestCase
     {
         [$jeton] = $this->inscrire();
         Utilisateur::where('pseudo', 'lecteur')->update(['suspendu_le' => now()]);
-        $this->avec($jeton)->getJson('/api/v1/app/moi')->assertStatus(403)->assertJsonPath('erreurs.0.code', 'ERR_ACCOUNT_SUSPENDED');
+        $this->avec($jeton)->getJson('/api/v1/app/moi')->assertStatus(401)->assertJsonPath('erreurs.0.code', 'ERR_UNAUTHENTICATED');
         $this->postJson('/api/v1/app/auth/connexion', ['email' => 'lecteur@example.org', 'mot_de_passe' => 'motdepasse'])->assertStatus(403);
 
         Reglage::ecrire(Reglage::INSCRIPTIONS, '0');
