@@ -73,10 +73,12 @@ BABEL_JETON_RESEAU=…                     # ouvre GET /textes-bannis chez les p
 | `app/Babel` | le cœur sans Laravel : `Validateur` (F5), `Normaliseur` (F3), `Tirage` (F7), `Adresse`, forme des erreurs |
 | `app/Services` | lecture ici ou chez un pair, recherche (F2+F3), recherche réseau, modération, découverte, annuaire, export |
 | `app/Http/Controllers/Api` | `ReseauController` (porte réseau) et `App/*` (porte application) |
+| `app/Http/Requests` | les FormRequests : règles de validation, 404 sur la ressource d'un autre avant toute validation |
 | `app/Http/Resources` | le format JSON exact des schémas du contrat |
+| `app/Policies` | qui voit, modifie ou supprime quoi (refus rendu en 404, jamais 403) |
 | `app/Jobs`, `app/Events` | une tâche par pair pendant une recherche réseau ; événements `resultat` et `terminee` (Reverb) |
 | `app/Filament` | le back-office |
-| `tests` | 63 tests : unitaires (F3, F5, F7 sur 10 000 tirages) et contrat (les deux portes, réseau simulé, back-office) |
+| `tests` | 89 tests : unitaires (F3, F5, F7 sur 10 000 tirages), les deux portes, réseau simulé, validation, back-office et ses actions, commandes. **Chaque réponse de `/api/v1` en test est validée contre le schéma d'`openapi.yaml`** (`tests/TestCase.php`) |
 
 Le moteur `but-mmi-beziers/babel-moteur` est injecté (`Moteur`), jamais instancié ; sa clé ne sort jamais du
 serveur, seule son empreinte est publiée. Les fonctions `localiser` (F4) et `voisine` (F6) appartiennent à
