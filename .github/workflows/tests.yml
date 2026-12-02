@@ -1,0 +1,37 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP 8.4 avec gmp (exigée par le moteur)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: gmp, intl, pdo_sqlite, sqlite3, mbstring
+          coverage: none
+
+      - name: Dépendances
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Style (Pint)
+        run: vendor/bin/pint --test
+
+      - name: Installation comme le README (clé de test générée, jamais committée)
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan babel:cle
+          php artisan babel:verifier
+          touch database/database.sqlite
+          php artisan migrate:fresh --seed --force
+
+      - name: Tests
+        run: php artisan test
