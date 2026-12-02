@@ -1,0 +1,32 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Règle 13 : un signalement vise exactement un contenu publié, par une vraie clé étrangère.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('signalements', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('annotation_id')->nullable()->constrained('annotations')->cascadeOnDelete();
+            $table->foreignId('collection_id')->nullable()->constrained('collections')->cascadeOnDelete();
+            $table->foreignId('lien_court_id')->nullable()->constrained('liens_courts')->cascadeOnDelete();
+            $table->foreignId('auteur_id')->nullable()->constrained('utilisateurs')->nullOnDelete();
+            $table->text('motif')->nullable();
+            $table->string('statut', 12)->default('en_attente'); // en_attente | traite | rejete
+            $table->foreignId('traite_par_id')->nullable()->constrained('utilisateurs')->nullOnDelete();
+            $table->timestamp('traite_le')->nullable();
+            $table->timestamp('cree_le')->useCurrent();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('signalements');
+    }
+};

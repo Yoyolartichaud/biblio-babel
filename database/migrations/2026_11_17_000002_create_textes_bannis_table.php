@@ -1,0 +1,30 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * TEXTE_BANNI : le texte lui-même, normalisé (règles 16 à 18).
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('textes_bannis', function (Blueprint $table) {
+            $table->id();
+            $table->string('texte', 3200);
+            $table->string('empreinte', 64)->unique(); // SHA-256 du texte : évite les doublons
+            $table->text('motif')->nullable();
+            $table->foreignId('origine_id')->constrained('bibliotheques');
+            $table->string('statut', 10); // propose | applique | rejete
+            $table->timestamp('decide_le')->nullable();
+            $table->timestamp('cree_le')->useCurrent();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('textes_bannis');
+    }
+};
