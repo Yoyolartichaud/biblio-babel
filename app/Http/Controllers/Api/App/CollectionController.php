@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\App;
 use App\Babel\ErreurApi;
 use App\Http\Controllers\Controller;
 use App\Http\Lots;
+use App\Http\Requests\CreerCollectionRequest;
+use App\Http\Requests\ModifierCollectionRequest;
 use App\Http\Resources\MaCollectionResource;
 use App\Models\Collection;
 use App\Models\CollectionPage;
@@ -34,9 +36,9 @@ class CollectionController extends Controller
     }
 
     /** Une collection vide, privée par défaut (M5). */
-    public function store(Request $request): JsonResponse
+    public function store(CreerCollectionRequest $request): JsonResponse
     {
-        $donnees = $request->validate($this->regles(true), $this->messages());
+        $donnees = $request->validated();
         $collection = $request->user()->collections()->create([
             'nom' => $donnees['nom'],
             'description' => (string) ($donnees['description'] ?? ''),
@@ -52,13 +54,10 @@ class CollectionController extends Controller
     }
 
     /** Renommer, décrire, publier ou dépublier : seuls les champs envoyés changent. */
-    public function update(Request $request, string $id): JsonResponse
+    public function update(ModifierCollectionRequest $request): JsonResponse
     {
-        $collection = $this->trouver($request, $id);
-        $donnees = $request->validate($this->regles(false), $this->messages());
-        if ($donnees === []) {
-            throw ErreurApi::parametre('nom', 'Envoyez au moins un champ à modifier.');
-        }
+        $collection = $request->ressource();   // celle d'un autre membre : 404 avant toute validation
+        $donnees = $request->validated();
         if (array_key_exists('description', $donnees)) {
             $donnees['description'] = (string) $donnees['description'];
         }
@@ -179,24 +178,5 @@ class CollectionController extends Controller
         $collection->pages_count = null;
 
         return (new MaCollectionResource($collection))->response()->setStatusCode($statut);
-    }
-
-    private function regles(bool $creation): array
-    {
-        return [
-            'nom' => [$creation ? 'required' : 'sometimes', 'string', 'min:1', 'max:100'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
-            'est_publique' => ['sometimes', 'boolean'],
-        ];
-    }
-
-    private function messages(): array
-    {
-        return [
-            'required' => 'Ce champ est obligatoire.',
-            'nom.max' => 'Le nom fait au plus 100 caractères.',
-            'description.max' => 'La description fait au plus 1 000 caractères.',
-            'boolean' => 'Ce champ vaut true ou false.',
-        ];
     }
 }

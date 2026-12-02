@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Api\App;
 
 use App\Babel\ErreurApi;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ConnexionRequest;
+use App\Http\Requests\InscriptionRequest;
+use App\Http\Requests\ModifierCompteRequest;
+use App\Http\Requests\SupprimerCompteRequest;
 use App\Http\Resources\UtilisateurResource;
-use App\Models\Reglage;
 use App\Models\Utilisateur;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,16 +18,10 @@ use Illuminate\Support\Facades\Hash;
 /** Comptes (V19, M1, M9, M10). Jetons Sanctum : createToken(), jamais de cookie de session. */
 class CompteController extends Controller
 {
-    public function inscription(Request $request): JsonResponse
+    /** Inscriptions fermées (403) et règles des champs (422) : InscriptionRequest. */
+    public function inscription(InscriptionRequest $request): JsonResponse
     {
-        if (! Reglage::inscriptionsOuvertes()) {
-            throw ErreurApi::une('ERR_REGISTRATION_CLOSED', 403, 'Les inscriptions sont fermées.');
-        }
-        $donnees = $request->validate([
-            'pseudo' => ['required', 'string', 'min:1', 'max:30'],
-            'email' => ['required', 'string', 'email', 'max:255'],
-            'mot_de_passe' => ['required', 'string', 'min:8'],
-        ], $this->messages());
+        $donnees = $request->validated();
 
         if (Utilisateur::where('email', $donnees['email'])->exists()) {
             throw ErreurApi::doublon('email', 'Un compte utilise déjà cet email.');
@@ -43,12 +40,9 @@ class CompteController extends Controller
         return response()->json($this->session($membre->fresh()), 201);
     }
 
-    public function connexion(Request $request): JsonResponse
+    public function connexion(ConnexionRequest $request): JsonResponse
     {
-        $donnees = $request->validate([
-            'email' => ['required', 'string'],
-            'mot_de_passe' => ['required', 'string'],
-        ], $this->messages());
+        $donnees = $request->validated();
 
         // Email inconnu ou mot de passe faux : la même réponse, sans dire lequel.
         $membre = Utilisateur::where('email', $donnees['email'])->first();
@@ -77,18 +71,10 @@ class CompteController extends Controller
     }
 
     /** M9 : seuls les champs envoyés changent ; email et mot de passe demandent le mot de passe actuel. */
-    public function modifier(Request $request): UtilisateurResource
+    public function modifier(ModifierCompteRequest $request): UtilisateurResource
     {
         $membre = $request->user();
-        $donnees = $request->validate([
-            'pseudo' => ['sometimes', 'string', 'min:1', 'max:30'],
-            'email' => ['sometimes', 'string', 'email', 'max:255'],
-            'mot_de_passe' => ['sometimes', 'string', 'min:8'],
-            'mot_de_passe_actuel' => ['sometimes', 'string'],
-        ], $this->messages());
-        if (! array_intersect_key($donnees, array_flip(['pseudo', 'email', 'mot_de_passe']))) {
-            throw ErreurApi::parametre('pseudo', 'Envoyez au moins un champ à modifier.');
-        }
+        $donnees = $request->validated();
 
         if (isset($donnees['email']) || isset($donnees['mot_de_passe'])) {
             if (! Hash::check((string) ($donnees['mot_de_passe_actuel'] ?? ''), $membre->mot_de_passe_hache)) {
@@ -112,9 +98,9 @@ class CompteController extends Controller
     }
 
     /** M10 : le compte et ses données partent ; ses signalements restent, sans auteur. */
-    public function supprimer(Request $request): Response
+    public function supprimer(SupprimerCompteRequest $request): Response
     {
-        $donnees = $request->validate(['mot_de_passe' => ['required', 'string']], $this->messages());
+        $donnees = $request->validated();
         $membre = $request->user();
         if (! Hash::check($donnees['mot_de_passe'], $membre->mot_de_passe_hache)) {
             throw ErreurApi::identifiantsFaux();
@@ -132,19 +118,6 @@ class CompteController extends Controller
             'jeton' => $membre->createToken('application-web')->plainTextToken,
             'type' => 'Bearer',
             'utilisateur' => (new UtilisateurResource($membre))->resolve(),
-        ];
-    }
-
-    private function messages(): array
-    {
-        return [
-            'required' => 'Ce champ est obligatoire.',
-            'string' => 'Ce champ doit être une chaîne.',
-            'email' => 'L\'email n\'est pas valide.',
-            'pseudo.max' => 'Le pseudo fait au plus 30 caractères.',
-            'mot_de_passe.min' => 'Le mot de passe doit faire au moins 8 caractères.',
-            'min' => 'Ce champ est trop court.',
-            'max' => 'Ce champ est trop long.',
         ];
     }
 }

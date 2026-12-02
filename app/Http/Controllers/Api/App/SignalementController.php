@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\App;
 use App\Babel\ErreurApi;
 use App\Http\Controllers\Controller;
 use App\Http\Lots;
+use App\Http\Requests\SignalerRequest;
 use App\Http\Resources\SignalementResource;
 use App\Models\Annotation;
 use App\Models\Collection;
@@ -16,18 +17,8 @@ use Illuminate\Http\Request;
 /** V17 : signaler un contenu publié, jamais une page. V18 : mes signalements. */
 class SignalementController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function store(SignalerRequest $request): JsonResponse
     {
-        $request->validate([
-            'cible' => ['required', 'array'],
-            'cible.type' => ['required', 'string', 'in:annotation,collection,lien_court'],
-            'cible.id' => ['required', 'string'],
-            'motif' => ['required', 'string', 'min:1', 'max:500'],
-        ], [
-            'cible.type.in' => 'Le type vaut annotation, collection ou lien_court.',
-            'motif.max' => 'Le motif fait au plus 500 caractères.',
-            'required' => 'Ce champ est obligatoire.',
-        ]);
         $type = $request->input('cible.type');
         $id = (string) $request->input('cible.id');
 

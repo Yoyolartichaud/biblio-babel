@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\App;
 
 use App\Babel\Tirage;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\VoterRequest;
 use App\Http\Resources\AnnotationResource;
 use App\Models\AdresseEnregistree;
 use App\Models\Annotation;
@@ -76,12 +77,10 @@ class LectureController extends Controller
     }
 
     /** M7 : +1 ou −1, un seul vote par membre et par page (règle 10). */
-    public function voter(Request $request, string $adresse): JsonResponse
+    public function voter(VoterRequest $request, string $adresse): JsonResponse
     {
         $enregistree = $this->designation->enregistrer($adresse, $request->query('bibliotheque'));
-        $valeur = $request->validate(['valeur' => ['required', 'integer', 'in:1,-1']], [
-            '*' => 'La valeur vaut 1 (pour) ou -1 (contre).',
-        ])['valeur'];
+        $valeur = $request->validated('valeur');
 
         $cle = ['utilisateur_id' => $request->user()->id, 'adresse_id' => $enregistree->id];
         Vote::where($cle)->delete();
