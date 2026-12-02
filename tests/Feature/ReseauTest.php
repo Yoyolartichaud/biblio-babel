@@ -142,7 +142,7 @@ class ReseauTest extends TestCase
     public function test_textes_bannis_des_pairs_arrivent_proposes(): void
     {
         $this->pair();
-        Http::fake(['voisine.test/*' => Http::response(['elements' => [['texte' => 'Texte Interdit', 'empreinte' => str_repeat('d', 64),
+        Http::fake(['voisine.test/*' => Http::response(['elements' => [['texte' => 'texte interdit', 'empreinte' => hash('sha256', 'texte interdit'),
             'motif' => 'test', 'banni_le' => '2026-11-20T14:05:00+01:00']]])]);
 
         $this->assertSame(1, app(Reseau::class)->releverTextesBannis());
@@ -179,5 +179,22 @@ class ReseauTest extends TestCase
         $this->assertFalse($mp->a_convertir);
         $this->assertSame($texte, app(Moteur::class)->lire($mp->adresse->texte()));
         $this->getJson('/api/v1/app/moi/import')->assertJsonPath('a_convertir', 0);
+    }
+
+    public function test_une_reponse_de_pair_hors_schema_est_un_echec(): void
+    {
+        $pair = $this->pair();
+        // Un champ en trop, un texte non normalisé : le schéma du contrat refuse les deux.
+        Http::fake([
+            'voisine.test/api/v1/textes-bannis' => Http::response(['elements' => [['texte' => 'Texte Interdit',
+                'empreinte' => str_repeat('d', 64), 'motif' => null, 'banni_le' => '2026-11-20T14:05:00+01:00']]]),
+            'voisine.test/api/v1/pages-populaires*' => Http::response(['elements' => [], 'bonus' => true]),
+        ]);
+
+        $this->assertSame(0, app(Reseau::class)->releverTextesBannis());
+        $this->getJson('/api/v1/app/bibliotheques/voisine/pages-populaires')->assertStatus(502)
+            ->assertJsonPath('erreurs.0.code', 'ERR_PEER_UNREACHABLE');
+        $this->assertSame(2, $pair->fresh()->echecs_consecutifs);
+        $this->assertDatabaseCount('textes_bannis', 0);
     }
 }

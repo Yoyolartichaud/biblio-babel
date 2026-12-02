@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
  * Appels vers les autres bibliothèques, par leur porte réseau (même contrat partout).
  *
  * - 2 secondes au plus par appel (règle commune 5).
- * - Chaque réponse est vérifiée contre le contrat : hors contrat = échec (502).
+ * - Chaque réponse est vérifiée contre le schéma du contrat (openapi.yaml) : hors contrat = échec (502).
  * - Un 429 n'est pas un échec : le pair est occupé (503), son compteur ne bouge pas.
  * - Au 3e échec de suite, le pair passe hors ligne (livrable 4, choix 8).
  */
@@ -22,6 +22,7 @@ class Pairs
     public function __construct(
         private readonly Validateur $validateur,
         private readonly Normaliseur $normaliseur,
+        private readonly Contrat $contrat,
     ) {}
 
     /** B1 chez le pair : le texte d'une page. Lève 502 ou 503. */
@@ -30,7 +31,7 @@ class Pairs
         $r = $this->appeler($pair, 'get', '/api/v1/pages/'.$adresse);
         $texte = $r->json['texte'] ?? null;
 
-        return $this->exiger($pair, $r, is_string($texte) && self::estUnePage($texte)) ? $texte : '';
+        return $this->exiger($pair, $r, $this->contrat->conforme($r->json, 'Page')) ? $texte : '';
     }
 
     /**
@@ -45,7 +46,7 @@ class Pairs
         foreach (array_chunk(array_values(array_unique($adresses)), 50) as $paquet) {
             $r = $this->appeler($pair, 'post', '/api/v1/lectures', ['adresses' => $paquet]);
             $elements = $r->json['elements'] ?? null;
-            $conforme = is_array($elements) && count($elements) === count($paquet);
+            $conforme = $this->contrat->conforme($r->json, 'ResultatLectures') && count($elements) === count($paquet);
             $this->exiger($pair, $r, $conforme);
             foreach ($elements as $i => $e) {
                 $t = is_array($e) ? ($e['texte'] ?? null) : null;
@@ -69,8 +70,7 @@ class Pairs
         }
         $adresse = $r->json['adresse'] ?? null;
         $normalise = $r->json['texte_normalise'] ?? null;
-        $conforme = is_string($adresse) && $this->validateur->valider($adresse)->estUnePage()
-            && is_string($normalise) && preg_match('/\A[a-z ,.]{1,3200}\z/', $normalise) === 1;
+        $conforme = $this->contrat->conforme($r->json, 'ResultatRecherche') && $this->validateur->valider($adresse)->estUnePage();
 
         return $this->noter($pair, $r, $conforme)
             ? ['statut' => 'trouve', 'adresse' => $adresse, 'texte_normalise' => $normalise]
@@ -96,7 +96,7 @@ class Pairs
         }
         $r = $this->appeler($pair, 'get', '/api/v1/textes-bannis', [], $jeton);
         $liste = $r->json['elements'] ?? null;
-        if (! $this->noter($pair, $r, is_array($liste))) {
+        if (! $this->noter($pair, $r, $this->contrat->conforme($r->json, 'ListeTextesBannis'))) {
             return null;
         }
 
@@ -115,9 +115,7 @@ class Pairs
     {
         $r = $this->appeler($pair, 'get', '/api/v1/collections', ['lot' => $lot, 'taille' => $taille]);
         $j = $r->json;
-        $conforme = is_array($j) && is_array($j['elements'] ?? null) && isset($j['lot'], $j['taille'], $j['total'])
-            && collect($j['elements'])->every(fn ($c) => is_array($c) && isset($c['id'], $c['nom']) && array_key_exists('description', $c)
-                && isset($c['nombre_pages'], $c['maj_le']));
+        $conforme = $this->contrat->conforme($j, 'ListeCollections');
         $this->exiger($pair, $r, $conforme);
 
         return [
@@ -136,10 +134,7 @@ class Pairs
         }
         $j = $r->json;
         $pages = is_array($j) ? ($j['pages'] ?? null) : null;
-        $conforme = is_array($pages) && isset($j['id'], $j['nom']) && collect($pages)->every(
-            fn ($p) => is_array($p) && is_int($p['position'] ?? null) && is_string($p['bibliotheque'] ?? null)
-                && is_string($p['adresse'] ?? null) && $this->validateur->valider($p['adresse'])->estUnePage(),
-        );
+        $conforme = $this->contrat->conforme($j, 'Collection');
         $this->exiger($pair, $r, $conforme);
 
         return self::resumeCollection($j) + ['pages' => collect($pages)->map(fn ($p) => [
@@ -152,10 +147,7 @@ class Pairs
     {
         $r = $this->appeler($pair, 'get', '/api/v1/pages-populaires', ['taille' => $taille]);
         $liste = $r->json['elements'] ?? null;
-        $conforme = is_array($liste) && collect($liste)->every(
-            fn ($p) => is_array($p) && is_string($p['bibliotheque'] ?? null) && is_string($p['adresse'] ?? null)
-                && is_int($p['score'] ?? null) && $this->validateur->valider($p['adresse'])->estUnePage(),
-        );
+        $conforme = $this->contrat->conforme($r->json, 'ListePagesPopulaires');
         $this->exiger($pair, $r, $conforme);
 
         return collect($liste)->map(fn ($p) => ['bibliotheque' => $p['bibliotheque'], 'adresse' => $p['adresse'], 'score' => $p['score']])

@@ -12,7 +12,10 @@ use Illuminate\Support\Facades\Log;
  */
 class Reseau
 {
-    public function __construct(private readonly Pairs $pairs) {}
+    public function __construct(
+        private readonly Pairs $pairs,
+        private readonly Contrat $contrat,
+    ) {}
 
     /**
      * POST {annuaire}/api/v1/annonce avec le secret d'annonce et notre URL publique.
@@ -110,10 +113,8 @@ class Reseau
         foreach (Bibliotheque::pairs()->whereNotNull('url_actuelle')->get() as $pair) {
             $r = $this->pairs->identite($pair->url_actuelle);
             $j = $r->json ?? [];
-            $conforme = $r->ok()
-                && ($j['identifiant'] ?? null) === $pair->identifiant
-                && is_string($j['empreinte_cle'] ?? null)
-                && preg_match('/\A[0-9a-f]{64}\z/', $j['empreinte_cle']) === 1;
+            $conforme = $r->ok() && $this->contrat->conforme($j, 'Identite')
+                && ($j['identifiant'] ?? null) === $pair->identifiant;
 
             if (! $this->pairs->noter($pair, $r, $conforme)) {
                 continue;
