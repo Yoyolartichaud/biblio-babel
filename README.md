@@ -81,3 +81,4 @@ BABEL_JETON_RESEAU=…                     # ouvre GET /textes-bannis chez les p
 Le moteur `but-mmi-beziers/babel-moteur` est injecté (`Moteur`), jamais instancié ; sa clé ne sort jamais du
 serveur, seule son empreinte est publiée. Les fonctions `localiser` (F4) et `voisine` (F6) appartiennent à
 l'application Angular : `GET /api/v1/app/infos` lui donne le dernier hexagone.
+# biblio-babel
