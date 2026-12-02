@@ -8,6 +8,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -22,6 +23,12 @@ class AppServiceProvider extends ServiceProvider
     {
         // Les réponses du contrat ne sont pas enveloppées dans { "data": … }.
         JsonResource::withoutWrapping();
+
+        // Sous Windows, le PHP n'a souvent pas de certificats racine (cURL error 60) : les appels HTTPS
+        // vers l'annuaire et les pairs utilisent alors le magasin de certificats du système.
+        if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA') && ! ini_get('curl.cainfo')) {
+            Http::globalOptions(['curl' => [CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA]]);
+        }
 
         // « composer run dev » lance aussi le serveur temps réel et les tâches planifiées du réseau.
         if ($this->app->runningInConsole()) {
